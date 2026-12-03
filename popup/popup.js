@@ -616,13 +616,23 @@ function wikiLinkTarget(name) {
 // The plain-text title is still a Markdown line of its own, so a title that
 // opens like a block -- "1. Introduction", "- Live -", "> Quote", "## Part 2"
 // -- would render as a list, quote or heading. A backslash before the marker
-// keeps it literal text; CommonMark and Obsidian both honour the escape.
+// keeps it literal text; CommonMark and Obsidian both honour the escape. A
+// leading "[" is escaped too: "[4K]: Trailer" is otherwise a link reference
+// definition, which renders as nothing at all.
 function plainTitleLine(title) {
   const ordered = title.match(/^(\d{1,9})([.)])(?=\s|$)/);
   if (ordered) {
     return `${ordered[1]}\\${ordered[2]}${title.slice(ordered[0].length)}`;
   }
-  return /^[#>+\-*_~`<]/.test(title) ? `\\${title}` : title;
+  return /^[#>+\-*_~`<[]/.test(title) ? `\\${title}` : title;
+}
+
+// The heading form has the mirror-image problem at the other end: a run of "#"
+// after a space at the end of an ATX heading is its optional closing sequence,
+// so "Learn C #" would render as the heading "Learn C". Escaping the run's
+// first "#" keeps the whole title as heading text.
+function headingTitleLine(title) {
+  return `# ${title.replace(/(^|\s)(#+)\s*$/, "$1\\$2")}`;
 }
 
 // ---------- rendering ----------
@@ -684,7 +694,7 @@ function buildMarkdown(record) {
 
   // Title, as a heading or plain text.
   lines.push(
-    settings.titleAsHeading ? `# ${title}` : plainTitleLine(title),
+    settings.titleAsHeading ? headingTitleLine(title) : plainTitleLine(title),
     ""
   );
 
